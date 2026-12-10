@@ -1,5 +1,12 @@
 # Devkit 协作规则
 
+## 项目阶段配置
+
+- 当前项目处于**初步开发阶段**；阶段调整时同步更新本节及相关服务端约定。
+- 初步开发阶段不使用 EF Core Migrations：不新增或更新迁移、Designer、ModelSnapshot，不执行 `dotnet ef migrations`、`dotnet ef database update` 或 `Database.Migrate()` / `MigrateAsync()`，也不通过封装脚本间接执行迁移。
+- 数据库创建及表、列、索引、约束等结构变更，通过直接执行 SQL 操作目标数据库完成；同一变更同步更新 EF Core 实体与映射，并记录所需 SQL 和执行结果，保持数据库结构与模型一致。
+- 现有迁移文件及旧文档中的迁移命令仅作历史参考，不作为当前开发流程；本阶段规则优先于旧的迁移或基线整理约定。
+
 ## 仓库边界
 
 - `web`、`server`、`client` 为三个独立交付物；不直接共享跨语言源码。
