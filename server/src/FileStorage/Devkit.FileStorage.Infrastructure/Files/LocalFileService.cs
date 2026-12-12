@@ -52,6 +52,27 @@ public sealed class LocalFileService(IFileStorageStore db, IOptions<FileStorageO
     }
     public async Task<PageResult<FileReference>> QueryReferencesAsync(Actor actor, Guid id, PageQuery query, CancellationToken ct) =>
         PageQueries.Snapshot(await ReferencesAsync(actor, id, ct), query);
+
+    public async Task InitializeAsync(Actor actor, CancellationToken ct)
+    {
+        if (!actor.Administrator) throw new FileStorageException(403, "forbidden", "仅管理员可初始化系统。");
+
+        try
+        {
+            await EnsureDefaultAsync(ct);
+            var root = await db.Query<StorageLocation>().Where(location => location.Writable)
+                .Select(location => location.RootPath).SingleOrDefaultAsync(ct);
+            if (root is null || !Directory.Exists(root))
+                throw new FileStorageException(409, "storage_unavailable", "请在存储与迁移中配置可用的写入位置。");
+            ValidateRoot(root);
+            VerifyWritableDirectory(root, ct);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FileStorageException { Code: "invalid_path" })
+        {
+            throw new FileStorageException(409, "storage_unavailable", "请检查服务端存储目录配置和权限。");
+        }
+    }
+
     public async Task EnsureDefaultAsync(CancellationToken ct)
     {
         ValidateRoot(options.DataRoot);
@@ -59,7 +80,11 @@ public sealed class LocalFileService(IFileStorageStore db, IOptions<FileStorageO
         if(!await db.Query<StorageLocation>().AnyAsync(ct))
         {
             db.Add(new StorageLocation{Name="默认存储",RootPath=Path.GetFullPath(options.DataRoot),Writable=true});
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException)
+            {
+                if (!await db.Query<StorageLocation>().AnyAsync(location => location.Writable, ct)) throw;
+            }
         }
     }
     public static void ValidateRoot(string root)
@@ -69,6 +94,12 @@ public sealed class LocalFileService(IFileStorageStore db, IOptions<FileStorageO
         if(full.TrimEnd(Path.DirectorySeparatorChar)==Path.GetPathRoot(full)?.TrimEnd(Path.DirectorySeparatorChar)) throw new FileStorageException(400,"invalid_path","不能使用磁盘根目录。");
         for(var d=new DirectoryInfo(full);d is not null;d=d.Parent)
             if(d.Exists && (d.Attributes&FileAttributes.ReparsePoint)!=0) throw new FileStorageException(400,"invalid_path","存储路径不能包含链接或重解析目录。");
+    }
+    private static void VerifyWritableDirectory(string root, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var probe = new FileStream(Path.Combine(root, $".write-check-{Guid.NewGuid():N}"),
+            FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
     }
     public static string FilePath(StorageLocation location,string key)
     {
@@ -236,7 +267,8 @@ public sealed class LocalFileService(IFileStorageStore db, IOptions<FileStorageO
             var other=Path.GetFullPath(existing.RootPath).TrimEnd(Path.DirectorySeparatorChar);
             if(root.Equals(other,StringComparison.OrdinalIgnoreCase) || root.StartsWith(other+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || other.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) throw new FileStorageException(409,"overlapping_storage","存储位置不能相同或互相包含。");
         }
-        Directory.CreateDirectory(root);var probe=Path.Combine(root,$".write-check-{Guid.NewGuid():N}");await File.WriteAllTextAsync(probe,"",ct);File.Delete(probe);
+        Directory.CreateDirectory(root);
+        VerifyWritableDirectory(root, ct);
         var loc=new StorageLocation{Name=r.Name.Trim(),RootPath=root};db.Add(loc);await db.SaveChangesAsync(ct);return loc;
     }
     public async Task<Guid> MigrateAsync(Actor actor,MigrationRequest r,CancellationToken ct)

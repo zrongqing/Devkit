@@ -46,7 +46,7 @@ public partial class Program
         var app = builder.Build();
         _ = app.Services.GetRequiredService<JwtValidationKey>();
         app.UseDevkitApi();
-        app.MapDevkitApi("Devkit File Storage API");
+        app.MapDevkitApi("Devkit File Storage API", "/api/v1/storage/health/ready");
         app.Run();
     }
 }

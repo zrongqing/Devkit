@@ -27,6 +27,7 @@ public sealed record JobCreatedView(Guid Id);
 public interface IFileAccess { Task<Actor> CurrentAsync(CancellationToken ct = default); }
 public interface IFileService
 {
+    Task InitializeAsync(Actor actor, CancellationToken ct);
     Task<Devkit.DomainCommons.Querying.PageResult<FileView>> QueryFilesAsync(Actor actor, Devkit.DomainCommons.Querying.PageQuery query, CancellationToken ct);
     Task<Devkit.DomainCommons.Querying.PageResult<StorageJob>> QueryJobsAsync(Actor actor, Devkit.DomainCommons.Querying.PageQuery query, CancellationToken ct);
     Task<Devkit.DomainCommons.Querying.PageResult<FileReference>> QueryReferencesAsync(Actor actor, Guid id, Devkit.DomainCommons.Querying.PageQuery query, CancellationToken ct);

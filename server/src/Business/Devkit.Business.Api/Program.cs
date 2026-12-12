@@ -65,7 +65,7 @@ public partial class Program
         _ = app.Services.GetRequiredService<JwtValidationKey>();
         app.UseDevkitApi();
         Devkit.Business.Api.Endpoints.CodeSystemEndpoints.UseBindingProblems(app);
-        app.MapDevkitApi("Devkit Business API");
+        app.MapDevkitApi("Devkit Business API", "/api/v1/system/health/ready");
         app.MapControllers();
         app.Run();
     }

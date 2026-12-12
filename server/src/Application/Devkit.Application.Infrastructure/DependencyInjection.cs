@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessTokenValidator, AccessTokenValidator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddHostedService<IdentityBootstrapHostedService>();
+        services.AddScoped<SystemInitialization>();
         services.AddHostedService<RefreshTokenCleanupWorker>();
         services.AddScoped<Devkit.Application.Domain.Organization.IOrganizationStore, OrganizationStore>();
         services.AddScoped<Devkit.Application.Domain.Organization.IAdministrationLog, OrganizationStore>();

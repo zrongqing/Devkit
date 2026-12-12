@@ -3,8 +3,11 @@ using Devkit.AspNetCore.Endpoints;
 using Devkit.AspNetCore.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Devkit.AspNetCore.Hosting;
 
@@ -56,7 +59,7 @@ public static class ApiHostingExtensions
         return app;
     }
 
-    public static WebApplication MapDevkitApi(this WebApplication app, string title)
+    public static WebApplication MapDevkitApi(this WebApplication app, string title, string readinessPath)
     {
         app.MapOpenApi("/openapi/{documentName}.json");
         app.UseSwaggerUI(options =>
@@ -68,6 +71,16 @@ public static class ApiHostingExtensions
         app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
         app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+        app.MapGet(readinessPath, async (HttpContext context, HealthCheckService checks, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var report = await checks.CheckHealthAsync(check => check.Tags.Contains("ready"), ct);
+            return report.Status == HealthStatus.Healthy
+                ? Results.NoContent()
+                : Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "服务尚未就绪。",
+                    extensions: new Dictionary<string, object?> { ["code"] = "service_not_ready" });
+        }).AllowAnonymous().WithTags("Health").WithSummary("Checks whether the service is ready to accept API requests")
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         app.MapEndpointModules();
         return app;
     }

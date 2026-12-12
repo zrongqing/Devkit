@@ -22,6 +22,12 @@ public sealed class FileEndpoints : IEndpointModule
         file.MapGet("/{id:guid}/references",(HttpContext c,IFileService s,Guid id)=>Run(c,a=>s.ReferencesAsync(a,id,c.RequestAborted)));
 
         var storage=endpoints.MapGroup("/api/v1/storage").RequireAuthorization().WithTags("Storage");
+        storage.MapPost("/initialization", async (IFileAccess access, IFileService files, CancellationToken ct) =>
+        {
+            await files.InitializeAsync(await access.CurrentAsync(ct), ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Ensures the default file storage exists and checks the writable location")
+            .ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
         storage.MapPost("/jobs/query", (HttpContext c, IFileService s, PageQuery q) => Run(c, a => s.QueryJobsAsync(a, q, c.RequestAborted)));
         storage.MapGet("/locations",(HttpContext c,IFileService s)=>Run(c,a=>s.LocationsAsync(a,c.RequestAborted)));
         storage.MapPost("/locations",(HttpContext c,IFileService s,LocationRequest r)=>Run(c,a=>s.AddLocationAsync(a,r,c.RequestAborted)));

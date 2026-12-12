@@ -8,6 +8,7 @@ import { Connection, Menu, Tickets } from '@element-plus/icons-vue'
       <p class="page-kicker">工作台</p>
       <h2>你好，欢迎回来</h2>
       <p>从左侧菜单进入业务模块；同一个菜单始终复用同一个页签。</p>
+      <el-button :icon="Connection" @click="$router.push('/setup')">服务检查</el-button>
     </div>
     <div class="feature-grid">
       <article class="feature-card">

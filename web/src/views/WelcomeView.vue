@@ -14,10 +14,13 @@ const router = useRouter()
       <p class="welcome-copy">
         一个面向模块化业务的统一工作台。菜单由服务端组织，页面由各客户端安全注册。
       </p>
-      <el-button type="primary" size="large" round @click="router.push('/system/home')">
-        进入系统
-        <el-icon class="el-icon--right"><ArrowRight /></el-icon>
-      </el-button>
+      <div class="welcome-actions">
+        <el-button type="primary" size="large" round @click="router.push('/system/home')">
+          进入系统
+          <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+        </el-button>
+        <el-button size="large" round plain @click="router.push('/setup')">服务检查</el-button>
+      </div>
       <div class="welcome-features">
         <span>多级导航</span>
         <span>唯一页签</span>
@@ -26,3 +29,8 @@ const router = useRouter()
     </section>
   </main>
 </template>
+
+<style scoped>
+.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.welcome-actions .el-button { margin: 0; }
+</style>

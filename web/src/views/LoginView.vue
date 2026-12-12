@@ -24,7 +24,7 @@ async function submit() {
     }
     const target = String(route.query.redirect ?? "/system/home");
     await router.replace(
-      target.startsWith("/system/") ? target : "/system/home",
+      target === "/setup" || target.startsWith("/system/") ? target : "/system/home",
     );
   } catch (reason) {
     error.value = signedIn && reason instanceof Error
@@ -77,6 +77,7 @@ async function submit() {
         @click="router.push('/')"
         >返回欢迎页</el-button
       >
+      <el-button text style="color: #ccd6f3; margin-top: 16px" @click="router.push('/setup')">服务检查</el-button>
     </section>
   </div>
 </template>

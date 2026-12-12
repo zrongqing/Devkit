@@ -82,7 +82,7 @@ public partial class Program
         // Fail at startup for missing or unsuitable key files, before accepting any traffic.
         _ = app.Services.GetRequiredService<JwtKeyMaterial>();
         app.UseDevkitApi(beforeAuthentication: application => application.UseRateLimiter());
-        app.MapDevkitApi("Devkit Application API");
+        app.MapDevkitApi("Devkit Application API", "/api/v1/identity/health/ready");
         app.Run();
     }
 }

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 
 namespace Devkit.Server.Api.IntegrationTests;
@@ -190,8 +191,19 @@ internal sealed class DevkitApiFactory : IDisposable
                 services.RemoveAll<IDistributedCache>();
                 if (failingCache) services.AddSingleton<IDistributedCache, ThrowingDistributedCache>();
                 else services.AddDistributedMemoryCache();
+                services.PostConfigure<HealthCheckServiceOptions>(options =>
+                {
+                    options.Registrations.Remove(options.Registrations.Single(check => check.Name == "redis"));
+                    options.Registrations.Add(new HealthCheckRegistration("redis", _ => new TestRedisHealthCheck(), null, ["ready"]));
+                });
             });
         }
+    }
+
+    private sealed class TestRedisHealthCheck : IHealthCheck
+    {
+        public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct) =>
+            Task.FromResult(HealthCheckResult.Healthy());
     }
     private sealed class BusinessHost(DevkitApiFactory owner, Dictionary<string, string?> config)
         : WebApplicationFactory<Devkit.Business.Api.Program>

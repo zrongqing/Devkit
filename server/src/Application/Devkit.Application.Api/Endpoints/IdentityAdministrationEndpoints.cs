@@ -3,6 +3,7 @@ using Devkit.Application.Application.Administration;
 using Devkit.Application.Api.Contracts;
 using Devkit.Application.Application.Navigation;
 using Devkit.Application.Application.Authorization;
+using Devkit.Application.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Devkit.Application.Api.Endpoints;
@@ -21,6 +22,12 @@ public sealed class IdentityAdministrationEndpoints : IEndpointModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         var identity=endpoints.MapGroup("/api/v1/identity").RequireAuthorization().WithTags("Identity Administration");
+        identity.MapPost("/initialization", async (ICurrentIdentity access, SystemInitialization initialization, CancellationToken ct) =>
+        {
+            await initialization.InitializeAsync(await access.CurrentAsync(ct), ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Ensures built-in roles, default menus and system settings exist")
+            .ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
         identity.MapPost("/users/query", (HttpContext c, AdministrationPageService s, PageQuery q, string? module) => Run(c, a => s.UsersAsync(a, q, module, c.RequestAborted)));
         identity.MapPost("/roles/query", (HttpContext c, AdministrationPageService s, PageQuery q, string? module) => Run(c, a => s.RolesAsync(a, q, module, c.RequestAborted)));
         identity.MapPost("/users/disabled/query", (HttpContext c, AdministrationPageService s, PageQuery q) => Run(c, a => s.DisabledAsync(a, q, c.RequestAborted)));

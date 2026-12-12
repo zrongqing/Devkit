@@ -10,6 +10,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: "/login", name: "login", component: LoginView },
+    { path: "/setup", name: "setup", component: () => import("../views/SystemInitializationView.vue") },
     {
       path: "/",
       name: "welcome",
