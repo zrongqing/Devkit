@@ -11,7 +11,7 @@ public sealed class BusinessDbContextFactory : IDesignTimeDbContextFactory<Busin
     {
         var connectionString = DatabaseConfiguration.GetDesignTimeConnectionString(args);
         var optionsBuilder = new DbContextOptionsBuilder<BusinessDbContext>()
-            .UseSqlServer(connectionString, sqlServer => sqlServer.EnableRetryOnFailure());
+            .UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure());
         return new BusinessDbContext(optionsBuilder.Options);
     }
 }

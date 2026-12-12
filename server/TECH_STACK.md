@@ -2,22 +2,22 @@
 
 - 知识库：PdfPig 0.1.16 用于跨平台提取文本 PDF，DocumentFormat.OpenXml 3.5.1 用于 DOCX 段落、编号和表格读取；不依赖安装 Office。
 - 检索：Qdrant 1.19.2，关键词和模型版本向量索引独立维护；通过 HttpClient 调用 REST，模型采用可配置的兼容 chat/completions 与 embeddings 接口。
-- 通用文件：SQL Server 元数据和任务队列 + 可配置本地持久化目录；稳定文件 ID、SHA-256 校验和可恢复迁移。
+- 通用文件：MySQL 元数据和任务队列，文件保存在可配置的持久化目录。使用稳定文件 ID、SHA-256 校验和可恢复迁移。
 
 - 平台：.NET 10、ASP.NET Core Minimal API，接口统一使用 `/api/v1` 版本路径与 ProblemDetails 错误响应。
 - 分层：`Api -> Infrastructure -> Application -> Domain`；Domain 不依赖持久化、缓存或 HTTP 框架。
-- 数据库与 ORM：EF Core 10.0.12；首版 provider 为 SQL Server。模型避免依赖 schema、sequence 和 rowversion，以便以后增加 MySQL、SQLite provider。
-- 数据库命名：业务表使用 `sys_`、`file_`、`module_`、`study_`、`workspace_` 模块前缀和单数表名，表、列、索引与约束统一小写 `snake_case`；表结构说明见 [数据库与认证](docs/数据库与认证.md)，其中旧迁移流程不适用于当前阶段。
+- 数据库与 ORM：EF Core 10.0.12，生产使用 MySQL 8.4 和 Oracle `MySql.EntityFrameworkCore` 10.0.12，常规集成测试使用隔离 SQLite。数据库专有配置位于 Infrastructure。
+- 数据库命名：业务表使用 `sys_`、`file_`、`module_`、`study_`、`workspace_` 模块前缀和单数表名，表、列、索引与约束统一小写 `snake_case`。结构和建库命令见 [数据库与认证](docs/数据库与认证.md)。
 - 数据库结构管理：当前处于初步开发阶段，不使用 EF Core Migrations；通过直接执行 SQL 创建及修改数据库，同步维护实体、映射和 SQL 执行记录。现有迁移及快照仅作历史参考，规则见根目录 `AGENTS.md` 的“项目阶段配置”及 [共库服务与 EF Core 迁移管理](docs/共库服务与EFCore迁移管理.md)。
 - DTO 映射：Mapster 10.0.12，使用显式映射配置并在启动注册时编译验证。
 - 身份认证与授权：RS256 JWT Bearer（身份持私钥、业务仅持公钥）、短期 access token、数据库哈希保存且单次轮换的 refresh token、角色声明和认证版本失效机制。
 - 上下文：Application、FileStorage、Business 各有独立 API / Infrastructure / Application / Domain、DbContext、所属表结构与镜像；上下文之间不直接引用实体或项目。通过版本化 HTTP 身份断言衔接业务权限，详见 [认证与业务分离部署](docs/认证与业务分离部署.md)。
 - 公共基础：`src/Commons` 中的 Commons、DomainCommons、Infrastructure、AspNetCore 四个项目统一序列化、审计与软删除、数据库注册、RSA/JWT 验证和 API 宿主能力；公共项目不引用业务上下文，详见 [公共基础模块](docs/公共基础模块.md)。
-- 缓存：Redis 8.10.2，Compose 默认通过 digest 锁定镜像，通过 `IDistributedCache` 使用；缓存失败时业务回退 SQL Server，readiness 仍报告异常。
+- 缓存：Redis 8.10.2，Compose 默认通过 digest 锁定镜像，通过 `IDistributedCache` 使用。缓存失败时业务回退数据库，readiness 仍报告异常。
 - 后台作业：ASP.NET Core `BackgroundService` + `PeriodicTimer`；当前用于清理过期 refresh token。
-- 部署：Linux .NET 10 容器，Docker Compose 编排 Application、FileStorage、Business 与身份 Redis；SQL Server 2022 使用外部实例。
+- 部署：Linux .NET 10。Docker Compose 编排三个 API、Redis 与 Qdrant，MySQL 使用独立实例。宝塔可通过 systemd 运行三个 API，由现有 Nginx 站点统一反代。
 - OpenAPI：ASP.NET Core 内置 OpenAPI，文档地址 `/openapi/v1.json`；Swagger UI 页面地址 `/swagger`。
-- 模块通信：第一阶段使用 SQL Server 持久化命令缓冲、目标模块内严格顺序、处理租约和幂等键；高吞吐阶段是否切换 Kafka、RabbitMQ 或云消息服务由压测决定。
+- 模块通信：第一阶段使用 MySQL 持久化命令缓冲、目标模块内严格顺序、处理租约和幂等键。高吞吐阶段的方案由压测决定。
 - PLC、ERP 等外部集成：具体协议和适配器待定，按独立业务服务隔离。
 - 日志、指标与分布式追踪平台：当前使用结构化控制台日志，集中式可观测性平台待定。
 # 备考模块补充

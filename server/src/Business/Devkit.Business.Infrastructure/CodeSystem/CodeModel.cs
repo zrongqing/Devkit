@@ -1,20 +1,20 @@
 using Devkit.Business.Domain.CodeSystem;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using MySql.EntityFrameworkCore.Extensions;
 
 namespace Devkit.Business.Infrastructure.CodeSystem;
 
 internal static class CodeModel
 {
-    internal static void Configure(ModelBuilder model, bool sqlServer)
+    internal static void Configure(ModelBuilder model, bool mySql)
     {
         var rule = model.Entity<CodeRule>();
-        var jsonCheck = sqlServer ? "ISJSON" : "json_valid";
         rule.ToTable("sys_code_rule", table =>
         {
             table.HasCheckConstraint("ck_sys_code_rule_status",
                 "(status = 'unpublished' AND active_version_no IS NULL) OR (status IN ('enabled','disabled') AND active_version_no IS NOT NULL)");
-            table.HasCheckConstraint("ck_sys_code_rule_draft", $"draft_json IS NULL OR {jsonCheck}(draft_json) = 1");
+            table.HasCheckConstraint("ck_sys_code_rule_draft", "draft_json IS NULL OR JSON_VALID(draft_json) = 1");
             table.HasCheckConstraint("ck_sys_code_rule_revision", "revision >= 1");
         });
         rule.HasKey(x => x.Id);
@@ -29,7 +29,7 @@ internal static class CodeModel
         var version = model.Entity<CodeVersion>();
         version.ToTable("sys_code_version", table =>
         {
-            table.HasCheckConstraint("ck_sys_code_version_definition", $"{jsonCheck}(definition_json) = 1");
+            table.HasCheckConstraint("ck_sys_code_version_definition", "JSON_VALID(definition_json) = 1");
             table.HasCheckConstraint("ck_sys_code_version_number", "version_no >= 1");
         });
         version.HasKey(x => new { x.RuleId, x.VersionNo });
@@ -38,7 +38,7 @@ internal static class CodeModel
         rule.HasOne<CodeVersion>().WithMany().HasForeignKey(x => new { x.Id, x.ActiveVersionNo }).OnDelete(DeleteBehavior.Restrict);
 
         var counter = model.Entity<CodeCounter>();
-        counter.ToTable("sys_code_counter", table => table.HasCheckConstraint("ck_sys_code_counter_value", "last_value BETWEEN 1 AND 999999999999"));
+        counter.ToTable("sys_code_counter", table => table.HasCheckConstraint("ck_sys_code_counter_value", "`last_value` BETWEEN 1 AND 999999999999"));
         counter.HasKey(x => new { x.RuleId, x.PeriodKey });
         KeyText(counter.Property(x => x.PeriodKey), 8);
         counter.HasOne<CodeRule>().WithMany().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Restrict);
@@ -75,7 +75,7 @@ internal static class CodeModel
         void KeyText(PropertyBuilder<string> column, int size)
         {
             column.HasMaxLength(size).IsUnicode(false);
-            if (sqlServer) column.UseCollation("Latin1_General_100_BIN2");
+            if (mySql) column.ForMySQLHasCollation("utf8mb4_0900_bin");
         }
     }
 }

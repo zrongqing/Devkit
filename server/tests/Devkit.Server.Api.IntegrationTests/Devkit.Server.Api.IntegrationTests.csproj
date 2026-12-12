@@ -12,6 +12,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../scripts/Initialize-MySql.sql" Link="Initialize-MySql.sql" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/FileStorage/Devkit.FileStorage.Api/Devkit.FileStorage.Api.csproj" />
     <ProjectReference Include="../../src/Application/Devkit.Application.Api/Devkit.Application.Api.csproj" />
     <ProjectReference Include="../../src/Business/Devkit.Business.Api/Devkit.Business.Api.csproj" />

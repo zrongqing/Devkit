@@ -43,7 +43,7 @@ internal sealed class AdministrationEventMapping : IEntityTypeConfiguration<Admi
     public void Configure(EntityTypeBuilder<AdministrationEvent> entity)
     {
         entity.ToTable("sys_administration_event");
-        entity.Property(x => x.OccurredUtc).HasPrecision(7);
+        entity.Property(x => x.OccurredUtc).HasPrecision(6);
         entity.Property(x => x.Operation).HasMaxLength(512);
         entity.Property(x => x.TraceId).HasMaxLength(128);
     }

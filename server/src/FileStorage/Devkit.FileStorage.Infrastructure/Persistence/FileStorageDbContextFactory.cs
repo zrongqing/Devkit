@@ -10,7 +10,7 @@ public sealed class FileStorageDbContextFactory : IDesignTimeDbContextFactory<Fi
     {
         var connectionString = DatabaseConfiguration.GetDesignTimeConnectionString(args);
         var optionsBuilder = new DbContextOptionsBuilder<FileStorageDbContext>()
-            .UseSqlServer(connectionString, sqlServer => sqlServer.EnableRetryOnFailure());
+            .UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure());
         return new FileStorageDbContext(optionsBuilder.Options);
     }
 }

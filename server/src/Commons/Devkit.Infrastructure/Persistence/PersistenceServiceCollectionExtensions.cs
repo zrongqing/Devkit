@@ -8,7 +8,7 @@ namespace Devkit.Infrastructure.Persistence;
 
 public static class PersistenceServiceCollectionExtensions
 {
-    public static IServiceCollection AddDevkitSqlServer<TContext>(this IServiceCollection services,
+    public static IServiceCollection AddDevkitMySql<TContext>(this IServiceCollection services,
         IConfiguration configuration, string contextName, Action<DbContextOptionsBuilder>? configure = null)
         where TContext : DbContext
     {
@@ -23,11 +23,11 @@ public static class PersistenceServiceCollectionExtensions
         {
             var connectionString = provider.GetRequiredService<IOptionsMonitor<DatabaseConnectionOptions>>()
                 .Get(contextName).ConnectionString;
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure());
+            options.UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure(6, TimeSpan.FromSeconds(5), [1205, 1213]));
             configure?.Invoke(options);
             options.AddInterceptors(provider.GetRequiredService<AuditingSaveChangesInterceptor>());
         });
-        services.AddHealthChecks().AddCheck<SqlServerHealthCheck<TContext>>("sql-server", tags: ["ready"]);
+        services.AddHealthChecks().AddCheck<MySqlHealthCheck<TContext>>("mysql", tags: ["ready"]);
         return services;
     }
 

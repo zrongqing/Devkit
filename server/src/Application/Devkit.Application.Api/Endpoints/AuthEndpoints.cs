@@ -43,7 +43,7 @@ public sealed class AuthEndpoints : IEndpointModule
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapGet("/me", GetMeAsync)
             .WithName("GetCurrentUser")
-            .WithSummary("Returns the current user, using Redis with a SQL Server fallback")
+            .WithSummary("Returns the current user, using Redis with a database fallback")
             .RequireAuthorization()
             .Produces<ApiResponse<UserProfileDto>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

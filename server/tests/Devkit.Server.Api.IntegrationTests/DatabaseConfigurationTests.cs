@@ -3,7 +3,7 @@ using Devkit.Business.Infrastructure.Persistence;
 using Devkit.FileStorage.Infrastructure.Persistence;
 using Devkit.Application.Infrastructure.Persistence;
 using Devkit.Infrastructure.Persistence;
-using Microsoft.Data.SqlClient;
+using MySql.Data.MySqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,8 +18,8 @@ public sealed class DatabaseConfigurationTests
     public void Shared_defaults_and_all_design_time_factories_select_the_same_database()
     {
         using var configuration = LoadDefaults();
-        Assert.Equal("Devkit", new SqlConnectionStringBuilder(DatabaseConfiguration.GetConnectionString(configuration)).InitialCatalog);
-        var args = new[] { "--ConnectionStrings:Devkit=Server=design.test;Database=Devkit;Integrated Security=true" };
+        Assert.Equal("Devkit", new MySqlConnectionStringBuilder(DatabaseConfiguration.GetConnectionString(configuration)).Database);
+        var args = new[] { "--ConnectionStrings:Devkit=Server=design.test;Database=Devkit;User ID=devkit" };
         using var identity = new ApplicationDbContextFactory().CreateDbContext(args);
         using var business = new BusinessDbContextFactory().CreateDbContext(args);
         using var files = new FileStorageDbContextFactory().CreateDbContext(args);
@@ -53,7 +53,7 @@ public sealed class DatabaseConfigurationTests
     [InlineData("Database=Devkit")]
     [InlineData("Server=sql.test;Database=Devkit;AttachDbFilename=test.mdf")]
     [InlineData("invalid=secret-password")]
-    [InlineData("Server=sql.test;Database=Devkit;Integrated Security=secret-password")]
+    [InlineData("Server=sql.test;Database=Devkit;Pooling=secret-password")]
     [InlineData("Server=sql.test;Database=Devkit;Connect Timeout=secret-password")]
     public void Missing_or_invalid_targets_are_rejected_without_disclosing_connection_values(string? value)
     {
@@ -80,7 +80,7 @@ public sealed class DatabaseConfigurationTests
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Devkit"] = "host-settings" });
             configuration.AddDatabaseConfiguration([
                 "--ConnectionStrings:Devkit=Server=cli.test;Database=Devkit" ], externalFile: path);
-            Assert.Equal("cli.test", new SqlConnectionStringBuilder(DatabaseConfiguration.GetConnectionString(configuration)).DataSource);
+            Assert.Equal("cli.test", new MySqlConnectionStringBuilder(DatabaseConfiguration.GetConnectionString(configuration)).Server);
             // Inspect providers to establish file order without depending on ambient environment variables.
             var providers = ((IConfigurationRoot)configuration).Providers.ToArray();
             var hostIndex = Array.FindIndex(providers, p => p.TryGet("ConnectionStrings:Devkit", out var v) && v == "host-settings");
@@ -107,9 +107,9 @@ public sealed class DatabaseConfigurationTests
         using var configuration = LoadDefaults();
         using var host = new HostBuilder().ConfigureServices(services =>
         {
-            if (name == "Application") services.AddDevkitSqlServer<ApplicationDbContext>(configuration, name);
-            else if (name == "Business") services.AddDevkitSqlServer<BusinessDbContext>(configuration, name);
-            else services.AddDevkitSqlServer<FileStorageDbContext>(configuration, name);
+            if (name == "Application") services.AddDevkitMySql<ApplicationDbContext>(configuration, name);
+            else if (name == "Business") services.AddDevkitMySql<BusinessDbContext>(configuration, name);
+            else services.AddDevkitMySql<FileStorageDbContext>(configuration, name);
         }).Build();
         await host.StartAsync();
         using var scope = host.Services.CreateScope();
@@ -129,7 +129,7 @@ public sealed class DatabaseConfigurationTests
         using var configuration = LoadDefaults();
         configuration["ConnectionStrings:Devkit"] = "";
         using var host = new HostBuilder().ConfigureServices(services =>
-            services.AddDevkitSqlServer<BusinessDbContext>(configuration, "Business")).Build();
+            services.AddDevkitMySql<BusinessDbContext>(configuration, "Business")).Build();
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync());
     }
 

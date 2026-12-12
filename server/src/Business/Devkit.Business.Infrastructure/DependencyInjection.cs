@@ -56,7 +56,7 @@ public static class DependencyInjection
                 options.MaximumPayloadBytes);
         });
 
-        services.AddDevkitSqlServer<BusinessDbContext>(configuration, "Business");
+        services.AddDevkitMySql<BusinessDbContext>(configuration, "Business");
 
         services.AddScoped<IModuleRuntimeStore, SqlModuleRuntimeStore>();
         services.AddScoped<IModuleRuntimeService, ModuleRuntimeService>();

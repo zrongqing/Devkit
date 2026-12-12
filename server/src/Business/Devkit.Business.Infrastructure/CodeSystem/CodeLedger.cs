@@ -7,14 +7,17 @@ using Devkit.Commons.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using MySql.EntityFrameworkCore.Extensions;
 
 namespace Devkit.Business.Infrastructure.CodeSystem;
 
 public sealed class CodeLedger(IServiceScopeFactory scopes, TimeProvider clock) : ICodeIssueStore
 {
-    private static IQueryable<CodeRule> LockRules(BusinessDbContext db) => db.Database.IsSqlServer()
-        ? db.Set<CodeRule>().FromSqlRaw("SELECT * FROM sys_code_rule WITH (UPDLOCK, HOLDLOCK)")
-        : db.Set<CodeRule>();
+    private static async Task LockRuleAsync(BusinessDbContext db, FormattableString query, CancellationToken ct)
+    {
+        if (db.Database.IsMySql())
+            await db.Database.ExecuteSqlInterpolatedAsync(query, ct);
+    }
 
     // Isolate the ledger transaction (and each execution-strategy retry) from the caller's unit of work.
     private async Task<T> WriteAsync<T>(Func<BusinessDbContext, Task<T>> operation, CancellationToken ct)
@@ -47,7 +50,8 @@ public sealed class CodeLedger(IServiceScopeFactory scopes, TimeProvider clock) 
         definition.Validate();
         return WriteAsync(async db =>
         {
-            var existing = await LockRules(db).SingleOrDefaultAsync(x => x.RuleKey == scenario.RuleKey, ct);
+            await LockRuleAsync(db, $"SELECT 1 FROM sys_code_rule WHERE rule_key = {scenario.RuleKey} FOR UPDATE", ct);
+            var existing = await db.Set<CodeRule>().SingleOrDefaultAsync(x => x.RuleKey == scenario.RuleKey, ct);
             if (existing != null)
             {
                 if (seed && existing.ModuleKey == scenario.ModuleKey) return existing;
@@ -74,7 +78,8 @@ public sealed class CodeLedger(IServiceScopeFactory scopes, TimeProvider clock) 
     public Task<CodeRule> ChangeAsync(Guid id, string[] modules, long revision, string action, CodeDefinition? draft, string? reason, Guid actor, CancellationToken ct)
         => WriteAsync(async db =>
         {
-            var rule = await LockRules(db).SingleOrDefaultAsync(x => x.Id == id && modules.Contains(x.ModuleKey), ct) ?? throw Missing();
+            await LockRuleAsync(db, $"SELECT 1 FROM sys_code_rule WHERE id = {id} FOR UPDATE", ct);
+            var rule = await db.Set<CodeRule>().SingleOrDefaultAsync(x => x.Id == id && modules.Contains(x.ModuleKey), ct) ?? throw Missing();
             if (revision <= 0) throw new BusinessException(400, "invalid_request", "修订号必须为正数。");
             if (revision != rule.Revision) throw Conflict("revision_conflict", "规则已修改，请刷新并比较差异。");
             if (action != "save_draft" && (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 256))
@@ -120,7 +125,8 @@ public sealed class CodeLedger(IServiceScopeFactory scopes, TimeProvider clock) 
     public Task<CodeIssue> IssueAsync(string ruleKey, string moduleKey, Guid requestId, Guid businessId, Guid actorId, CancellationToken ct)
         => WriteAsync(async db =>
         {
-            var rule = await LockRules(db).SingleOrDefaultAsync(x => x.RuleKey == ruleKey && x.ModuleKey == moduleKey, ct) ?? throw Missing();
+            await LockRuleAsync(db, $"SELECT 1 FROM sys_code_rule WHERE rule_key = {ruleKey} FOR UPDATE", ct);
+            var rule = await db.Set<CodeRule>().SingleOrDefaultAsync(x => x.RuleKey == ruleKey && x.ModuleKey == moduleKey, ct) ?? throw Missing();
             var issues = db.Set<CodeIssue>().Where(x => x.RuleId == rule.Id);
             var existing = await issues.SingleOrDefaultAsync(x => x.RequestId == requestId, ct);
             if (existing != null)
@@ -130,8 +136,8 @@ public sealed class CodeLedger(IServiceScopeFactory scopes, TimeProvider clock) 
             if (rule.ActiveVersionNo is not int version) throw Conflict("invalid_rule_state", "规则尚未发布。");
             var snapshot = await db.Set<CodeVersion>().FindAsync([rule.Id, version], ct);
             var definition = JsonData.Read<CodeDefinition>(snapshot!.DefinitionJson);
-            var now = db.Database.IsSqlServer()
-                ? DateTime.SpecifyKind(await db.Database.SqlQuery<DateTime>($"SELECT SYSUTCDATETIME() AS [Value]").SingleAsync(ct), DateTimeKind.Utc)
+            var now = db.Database.IsMySql()
+                ? DateTime.SpecifyKind(await db.Database.SqlQuery<DateTime>($"SELECT UTC_TIMESTAMP(6) AS `Value`").SingleAsync(ct), DateTimeKind.Utc)
                 : clock.GetUtcNow().UtcDateTime;
             var period = definition.Render(now, definition.Start).PeriodKey;
             var counter = await db.Set<CodeCounter>().FindAsync([rule.Id, period], ct);

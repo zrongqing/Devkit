@@ -11,7 +11,7 @@ using Devkit.Application.Infrastructure.Configuration;
 using Devkit.Application.Infrastructure.Persistence;
 using MapsterMapper;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
+using MySql.Data.MySqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -352,7 +352,7 @@ internal sealed class AuthService(
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
-        exception.GetBaseException() is SqlException { Number: 2601 or 2627 };
+        exception.GetBaseException() is MySqlException { Number: 1062 };
 
     private sealed record RefreshTokenEnvelope(RefreshToken Entity, string PlainTextToken)
     {

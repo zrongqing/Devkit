@@ -72,7 +72,7 @@ public static class DependencyInjection
                 "Navigation configuration must define valid Web and Client menu trees")
             .ValidateOnStart();
         services.AddSingleton<INavigationMenuService, NavigationMenuService>();
-        services.AddDevkitSqlServer<ApplicationDbContext>(configuration, "Application", options =>
+        services.AddDevkitMySql<ApplicationDbContext>(configuration, "Application", options =>
         {
             var bootstrap = configuration.GetSection(BootstrapAccountOptions.SectionName).Get<BootstrapAccountOptions>()
                 ?? new BootstrapAccountOptions();

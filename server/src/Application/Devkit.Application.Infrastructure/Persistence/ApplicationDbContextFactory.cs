@@ -21,7 +21,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
             Password = Environment.GetEnvironmentVariable("BootstrapAccount__Password") ?? "admin"
         };
         var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(connectionString, sqlServer => sqlServer.EnableRetryOnFailure());
+            .UseMySQL(connectionString, mysql => mysql.EnableRetryOnFailure());
         if (bootstrapAccount.Enabled)
             optionsBuilder.UseIdentityDataSeeding(bootstrapAccount);
         return new ApplicationDbContext(optionsBuilder.Options);

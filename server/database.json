@@ -1,5 +1,5 @@
 {
   "ConnectionStrings": {
-    "Devkit": "Server=localhost;Database=Devkit;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True"
+    "Devkit": "Server=127.0.0.1;Port=3306;Database=Devkit;User ID=devkit;SslMode=Preferred"
   }
 }

@@ -14,11 +14,11 @@ internal sealed class ModuleInstanceConfiguration : IEntityTypeConfiguration<Mod
         builder.Property(x => x.InstanceId).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Version).HasMaxLength(50).IsRequired();
         builder.Property(x => x.BaseAddress).HasMaxLength(2048).IsRequired();
-        builder.Property(x => x.StartedAtUtc).HasPrecision(7);
-        builder.Property(x => x.LastHeartbeatAtUtc).HasPrecision(7);
-        builder.Property(x => x.StoppedAtUtc).HasPrecision(7);
-        builder.Property(x => x.CreatedAtUtc).HasPrecision(7);
-        builder.Property(x => x.UpdatedAtUtc).HasPrecision(7);
+        builder.Property(x => x.StartedAtUtc).HasPrecision(6);
+        builder.Property(x => x.LastHeartbeatAtUtc).HasPrecision(6);
+        builder.Property(x => x.StoppedAtUtc).HasPrecision(6);
+        builder.Property(x => x.CreatedAtUtc).HasPrecision(6);
+        builder.Property(x => x.UpdatedAtUtc).HasPrecision(6);
         builder.HasIndex(x => new { x.ModuleKey, x.InstanceId }).IsUnique();
         builder.HasIndex(x => new { x.ModuleKey, x.LastHeartbeatAtUtc });
         builder.HasQueryFilter(x => !x.IsDeleted);
@@ -39,12 +39,13 @@ internal sealed class BufferedModuleCommandConfiguration : IEntityTypeConfigurat
         builder.Property(x => x.CorrelationId).HasMaxLength(100);
         builder.Property(x => x.LeasedByInstanceId).HasMaxLength(100);
         builder.Property(x => x.LastError).HasMaxLength(2000);
-        builder.Property(x => x.AvailableAtUtc).HasPrecision(7);
-        builder.Property(x => x.LeaseExpiresAtUtc).HasPrecision(7);
-        builder.Property(x => x.CompletedAtUtc).HasPrecision(7);
-        builder.Property(x => x.CreatedAtUtc).HasPrecision(7);
-        builder.Property(x => x.UpdatedAtUtc).HasPrecision(7).IsConcurrencyToken();
-        builder.HasIndex(x => new { x.SourceModule, x.TargetModule, x.IdempotencyKey }).IsUnique();
+        builder.Property(x => x.AvailableAtUtc).HasPrecision(6);
+        builder.Property(x => x.LeaseExpiresAtUtc).HasPrecision(6);
+        builder.Property(x => x.CompletedAtUtc).HasPrecision(6);
+        builder.Property(x => x.CreatedAtUtc).HasPrecision(6);
+        builder.Property(x => x.UpdatedAtUtc).HasPrecision(6).IsConcurrencyToken();
+        builder.HasIndex(x => new { x.SourceModule, x.TargetModule, x.IdempotencyKey })
+            .HasDatabaseName("ix_module_buffered_command_modules_idempotency_key").IsUnique();
         builder.HasIndex(x => new { x.TargetModule, x.Sequence }).IsUnique();
         builder.HasIndex(x => new { x.TargetModule, x.Status, x.Sequence });
         builder.HasQueryFilter(x => !x.IsDeleted);
@@ -58,8 +59,8 @@ internal sealed class ModuleCommandSequenceConfiguration : IEntityTypeConfigurat
         builder.ToTable("module_command_sequence");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.TargetModule).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.CreatedAtUtc).HasPrecision(7);
-        builder.Property(x => x.UpdatedAtUtc).HasPrecision(7);
+        builder.Property(x => x.CreatedAtUtc).HasPrecision(6);
+        builder.Property(x => x.UpdatedAtUtc).HasPrecision(6);
         builder.HasIndex(x => x.TargetModule).IsUnique();
         builder.HasQueryFilter(x => !x.IsDeleted);
     }

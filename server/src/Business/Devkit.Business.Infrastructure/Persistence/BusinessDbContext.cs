@@ -1,6 +1,7 @@
 using Devkit.Infrastructure.Persistence;
 using Devkit.Business.Domain.Modules;
 using Microsoft.EntityFrameworkCore;
+using MySql.EntityFrameworkCore.Extensions;
 
 namespace Devkit.Business.Infrastructure.Persistence;
 
@@ -13,7 +14,7 @@ public sealed class BusinessDbContext(DbContextOptions<BusinessDbContext> option
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BusinessDbContext).Assembly);
-        CodeSystem.CodeModel.Configure(modelBuilder, Database.IsSqlServer());
+        CodeSystem.CodeModel.Configure(modelBuilder, Database.IsMySql());
         modelBuilder.UseSnakeCaseDatabaseNames();
     }
 }

@@ -16,7 +16,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddFileStorageInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDevkitSqlServer<FileStorageDbContext>(configuration, "FileStorage");
+        services.AddDevkitMySql<FileStorageDbContext>(configuration, "FileStorage");
         services.AddScoped<IFileStorageStore, FileStorageStore>();
         services.AddScoped<LocalFileService>();
         services.AddScoped<IFileService>(provider => provider.GetRequiredService<LocalFileService>());

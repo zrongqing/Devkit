@@ -24,7 +24,7 @@ internal sealed class UserProfileCache(
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Redis profile read failed for user {UserId}; falling back to SQL Server", userId);
+            logger.LogWarning(exception, "Redis profile read failed for user {UserId}; falling back to MySQL", userId);
             return null;
         }
     }
@@ -54,7 +54,7 @@ internal sealed class UserProfileCache(
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Redis authentication-version read failed for user {UserId}; falling back to SQL Server", userId);
+            logger.LogWarning(exception, "Redis authentication-version read failed for user {UserId}; falling back to MySQL", userId);
             return null;
         }
     }

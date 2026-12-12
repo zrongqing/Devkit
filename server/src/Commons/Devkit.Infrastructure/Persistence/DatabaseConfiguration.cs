@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySql.Data.MySqlClient;
 using Microsoft.Extensions.Configuration;
 
 namespace Devkit.Infrastructure.Persistence;
@@ -10,7 +10,7 @@ public static class DatabaseConfiguration
     public const string ConnectionName = "Devkit";
 
     /// <summary>
-    /// Ìí¼ÓÊý¾Ý¿âÅäÖÃÎÄ¼þ
+    /// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ý¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½
     /// </summary>
     public static IConfigurationBuilder AddDatabaseConfiguration(this IConfigurationBuilder builder,
         string[] args, string? defaultDirectory = null, string? externalFile = null)
@@ -32,15 +32,14 @@ public static class DatabaseConfiguration
         if (string.IsNullOrWhiteSpace(selected))
             throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} is required.");
 
-        SqlConnectionStringBuilder connection;
-        try { connection = new SqlConnectionStringBuilder(selected); }
+        MySqlConnectionStringBuilder connection;
+        try { connection = new MySqlConnectionStringBuilder(selected); }
         catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
         {
-            throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} must be a valid SQL Server connection string.");
+            throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} must be a valid MySQL connection string.");
         }
-        if (string.IsNullOrWhiteSpace(connection.DataSource) || string.IsNullOrWhiteSpace(connection.InitialCatalog)
-            || !string.IsNullOrWhiteSpace(connection.AttachDBFilename))
-            throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} must specify Server and Database without AttachDbFilename.");
+        if (!connection.ContainsKey("server") || string.IsNullOrWhiteSpace(connection.Server) || string.IsNullOrWhiteSpace(connection.Database))
+            throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} must specify Server and Database.");
         return selected;
     }
 
