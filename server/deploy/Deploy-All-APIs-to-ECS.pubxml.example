@@ -1,0 +1,22 @@
+<Project>
+  <!-- Explicitly selecting this profile publishes all three services to ECS. -->
+  <PropertyGroup>
+    <WebPublishMethod>FileSystem</WebPublishMethod>
+    <PublishProvider>FileSystem</PublishProvider>
+    <PublishUrl>$(MSBuildProjectDirectory)\..\..\..\bin\EcsProfile\</PublishUrl>
+    <PublishDir>$(PublishUrl)</PublishDir>
+    <LastUsedBuildConfiguration>Release</LastUsedBuildConfiguration>
+    <LastUsedPlatform>Any CPU</LastUsedPlatform>
+    <LaunchSiteAfterPublish>false</LaunchSiteAfterPublish>
+    <DeleteExistingFiles>false</DeleteExistingFiles>
+    <_TargetId>Folder</_TargetId>
+  </PropertyGroup>
+  <Target Name="DeployAllDevkitApisToEcs" AfterTargets="Publish;AfterPublish"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(MSBuildProjectName)' == 'Devkit.Application.Api' and '$(DEVKIT_ECS_CHILD)' != '1'">
+    <Message Importance="high" Text="Deploy-All-APIs-to-ECS (Application, FileStorage, Business) Preview=$(DevkitEcsPreview)" />
+    <Exec Condition="'$(DevkitEcsPreview)' != 'true'"
+          EnvironmentVariables="DEVKIT_ECS_CHILD=1"
+          WorkingDirectory="$(MSBuildProjectDirectory)\..\..\.."
+          Command="powershell.exe -NoProfile -File &quot;scripts\Deploy-Ecs.ps1&quot;" />
+  </Target>
+</Project>

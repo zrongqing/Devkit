@@ -1,4 +1,13 @@
 <Solution>
+  <Folder Name="/部署/">
+    <File Path="deploy/Deploy-All-APIs-to-ECS.pubxml.example" />
+    <File Path="docs/宝塔部署.md" />
+    <File Path="scripts/Deploy-Ecs.cmd" />
+    <File Path="scripts/Deploy-Ecs.ps1" />
+    <File Path="scripts/Activate-Ecs.sh" />
+    <File Path="scripts/PanelProjects.py" />
+    <File Path="scripts/Start-PanelApi.sh" />
+  </Folder>
   <Folder Name="/src/Application Common/">
     <Project Path="D:/source/repos/github/Devkit/server/src/Commons/Devkit.AspNetCore/Devkit.AspNetCore.csproj" />
     <Project Path="D:/source/repos/github/Devkit/server/src/Commons/Devkit.Commons/Devkit.Commons.csproj" />
