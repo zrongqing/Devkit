@@ -1,14 +1,6 @@
 name: Package Devkit Client
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/client-package.yml"
-      - "client/**"
-      - "global.json"
-      - "NuGet.config"
   workflow_dispatch:
     inputs:
       version:

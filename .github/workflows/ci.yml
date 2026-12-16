@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -37,9 +34,8 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
 
@@ -51,17 +47,8 @@ jobs:
             client=true
             web=true
             server=true
-            changed_files=""
           else
-            if [[ "$EVENT_NAME" == "pull_request" ]]; then
-              compare_from="$BASE_SHA"
-            elif [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-              compare_from="$(git rev-list --max-parents=0 "$HEAD_SHA" | tail -n 1)"
-            else
-              compare_from="$BEFORE_SHA"
-            fi
-
-            changed_files="$(git diff --name-only "$compare_from" "$HEAD_SHA")"
+            changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
             printf '%s\n' "$changed_files"
 
             while IFS= read -r path; do
