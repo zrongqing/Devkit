@@ -1,11 +1,15 @@
+using Devkit.Application.Domain.Navigation;
+using Devkit.Application.Infrastructure.Persistence;
 using Devkit.Business.Application.CodeSystem;
 using Devkit.Business.Domain.CodeSystem;
 using Devkit.Business.Infrastructure.CodeSystem;
 using Devkit.Business.Infrastructure.Persistence;
+using Devkit.Infrastructure.Persistence;
 using MySql.Data.MySqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace Devkit.Server.Api.IntegrationTests;
@@ -27,6 +31,9 @@ public sealed class MySqlPersistenceTests
         var connection = new MySqlConnectionStringBuilder(Environment.GetEnvironmentVariable("DEVKIT_TEST_MYSQL"));
         Assert.StartsWith("devkit_test_", connection.Database, StringComparison.Ordinal);
         connection.MaximumPoolSize = 30;
+        using var configuration = new ConfigurationManager();
+        configuration["ConnectionStrings:Devkit"] = connection.ConnectionString;
+        connection.ConnectionString = DatabaseConfiguration.GetConnectionString(configuration);
         await using var sql = new MySqlConnection(connection.ConnectionString);
         await sql.OpenAsync();
         await using var schema = sql.CreateCommand();
@@ -34,6 +41,16 @@ public sealed class MySqlPersistenceTests
         Assert.Equal(0L, Convert.ToInt64(await schema.ExecuteScalarAsync()));
         schema.CommandText = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Initialize-MySql.sql"));
         await schema.ExecuteNonQueryAsync();
+
+        await using (var identity = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseMySQL(connection.ConnectionString).Options))
+        {
+            const string title = "首页📦";
+            identity.Add(new WebMenu { MenuCode = "home", Title = title, CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow });
+            await identity.SaveChangesAsync();
+            Assert.Equal(title, await identity.Set<WebMenu>().AsNoTracking()
+                .Where(menu => menu.MenuCode == "home").Select(menu => menu.Title).SingleAsync());
+        }
 
         var services = new ServiceCollection();
         var fault = new FailAfterWrite();

@@ -28,21 +28,27 @@ public sealed class WebMenuService(IWebMenuStore store, IWebMenuDefaults default
         return await store.ReadAsync(ct);
     }
 
-    // A host upgrade installs the new built-in page once. User-edited menus and grants stay authoritative.
+    // Install built-in changes together without reapplying grants or resetting user edits.
     public async Task InitializeAsync(CancellationToken ct)
     {
         var snapshot = await SnapshotAsync(ct);
-        if (snapshot.Menus.Any(m => m.MenuCode == CodeRulesMenu)) return;
         var configured = defaults.Create().ToDictionary(m => m.MenuCode);
-        if (!configured.TryGetValue(CodeRulesMenu, out var page)) return;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
             var menus = snapshot.Menus.ToDictionary(m => m.MenuCode);
-            if (menus.ContainsKey(CodeRulesMenu) || menus.Values.Any(m => m.RouteKey == page.RouteKey)) return;
-            var addition = page;
-            while (menus.TryAdd(addition.MenuCode, addition) && addition.ParentCode is { } parent && !menus.ContainsKey(parent))
-                addition = configured[parent];
+            var changed = GroupManagementMenus(menus, configured);
+            if (configured.TryGetValue(CodeRulesMenu, out var page) && !menus.ContainsKey(CodeRulesMenu)
+                && !menus.Values.Any(m => m.RouteKey == page.RouteKey))
+            {
+                var addition = page;
+                while (menus.TryAdd(addition.MenuCode, addition) && addition.ParentCode is { } parent && !menus.ContainsKey(parent))
+                    addition = configured[parent];
+                changed = true;
+            }
+            if (!changed) return;
+            ValidateTree(menus.Values);
+            Protect(menus.Values);
             try
             {
                 await store.CommitAsync(snapshot.Version, menus.Values.ToArray(), null, ct);
@@ -53,6 +59,55 @@ public sealed class WebMenuService(IWebMenuStore store, IWebMenuDefaults default
                 snapshot = await store.ReadAsync(ct);
             }
         }
+    }
+
+    private static bool GroupManagementMenus(Dictionary<string, WebMenu> menus, Dictionary<string, WebMenu> configured)
+    {
+        const string management = "system.management";
+        var changed = false;
+        void UpdateDirectory(string code, string oldTitle, string? oldParent)
+        {
+            if (!menus.TryGetValue(code, out var menu) || menu.Source != "frontend" || menu.Type != "directory"
+                || menu.DeclarationJson is null || !configured.TryGetValue(code, out var target)) return;
+            var previous = JsonData.Read<MenuDeclaration>(menu.DeclarationJson);
+            if (previous.Title != oldTitle || previous.ParentCode != oldParent) return;
+
+            // Apply each changed default once, leaving independently edited fields intact.
+            if (menu.Title == previous.Title) menu.Title = target.Title;
+            if (menu.ParentCode == previous.ParentCode) menu.ParentCode = target.ParentCode;
+            if (menu.Order == previous.Order) menu.Order = target.Order;
+            menu.DeclarationJson = JsonData.Write(previous with
+            {
+                Title = target.Title, ParentCode = target.ParentCode, Order = target.Order
+            });
+            menu.Revision++;
+            changed = true;
+        }
+
+        UpdateDirectory(management, "系统管理", null);
+        UpdateDirectory("system.business", "业务配置", management);
+        // A custom hierarchy may already place management below the monitor directory.
+        if (menus.TryGetValue(management, out var root) && root is { Type: "directory", ParentCode: null, Enabled: true })
+            UpdateDirectory("system.monitor", "系统监控", null);
+
+        foreach (var item in configured.Values.Where(m => m.ParentCode is "system.runtime" or "system.business"))
+        {
+            if (!menus.TryGetValue(item.MenuCode, out var menu) || menu.Source != "frontend"
+                || menu.Type != item.Type || menu.RouteKey != item.RouteKey || menu.DeclarationJson is null) continue;
+
+            // Only move entries still under their old default. A later manual move back must survive restart.
+            var previous = JsonData.Read<MenuDeclaration>(menu.DeclarationJson);
+            if (previous.ParentCode != management || menu.ParentCode != management) continue;
+            var group = item.ParentCode!;
+            if (menus.TryGetValue(group, out var existing) && (existing.Source != "frontend"
+                || existing.Type != "directory" || existing.ParentCode != configured[group].ParentCode || !existing.Enabled)) continue;
+            menus.TryAdd(group, configured[group]);
+            menu.ParentCode = group;
+            menu.DeclarationJson = JsonData.Write(previous with { ParentCode = group });
+            menu.Revision++;
+            changed = true;
+        }
+        return changed;
     }
 
     public async Task<MenuTreeView> ListAsync(AuthorizationSubject actor, CancellationToken ct)

@@ -44,6 +44,7 @@ const tabMenu = ref<DropdownInstance>();
 const tabMenuTarget = ref("");
 const tabMenuAnchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>();
 const contextTab = computed(() => tabs.find(tabMenuTarget.value));
+const activeTitle = computed(() => tabs.find(tabs.activeId)?.title ?? "首页");
 
 const directoryStorageKey = "devkit.navigation-closed-directories";
 const menu = ref<MenuInstance>();
@@ -368,7 +369,7 @@ function navigateTo(routeKey: string, replace = false) {
             @click="mobileMenuOpen = true"
           />
           <div>
-            <strong>Devkit 工作台</strong><span>模块化业务开发框架</span>
+            <strong :title="activeTitle">{{ activeTitle }}</strong><span>模块化业务开发框架</span>
           </div>
         </div>
         <div class="header-actions">

@@ -4,7 +4,7 @@ export default [
     'system.coderules',
     'system-code-rules',
     '编码规则',
-    'system.management',
+    'system.business',
     96,
     ['code.rules.view'],
     () => import('./CodeRulesView.vue'),

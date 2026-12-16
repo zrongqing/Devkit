@@ -49,7 +49,7 @@ public sealed class WebMenuEndpointTests
         const string navigation = "/api/v1/web/navigation/menus";
         var visible = await Data<JsonElement>(await admin.GetAsync(navigation));
         var entry = Assert.Single(visible.EnumerateArray(), m => m.GetProperty("menuCode").GetString() == code);
-        Assert.Equal("system.management", entry.GetProperty("parentId").GetString());
+        Assert.Equal("system.business", entry.GetProperty("parentId").GetString());
         Assert.Equal(route, entry.GetProperty("routeKey").GetString());
         Assert.Equal("编码规则", entry.GetProperty("title").GetString());
         var tree = await Tree(admin);
@@ -74,6 +74,7 @@ public sealed class WebMenuEndpointTests
         tree = await Tree(admin);
         Assert.Equal(changed.Version, tree.Version);
         var kept = Assert.Single(tree.Menus, m => m.MenuCode == code);
+        Assert.Equal("system.management", kept.ParentCode);
         Assert.Equal("自定义编码", kept.Title);
         Assert.Equal(17, kept.Order);
         Assert.False(kept.Enabled);
@@ -81,13 +82,22 @@ public sealed class WebMenuEndpointTests
     }
 
     [Fact]
-    public async Task Initial_tree_has_requested_three_level_hierarchy_and_stable_codes()
+    public async Task Initial_tree_separates_application_management_and_operations_with_stable_codes()
     {
         using var factory=new DevkitApiFactory(builtInAdmin:true);using var admin=factory.CreateClient();await Login(admin);
         var tree=await Tree(admin);
         Assert.Equal("knowledge",tree.Menus.Single(x=>x.MenuCode=="knowledge.projects").ParentCode);
         Assert.Equal("knowledge.practice",tree.Menus.Single(x=>x.MenuCode=="knowledge.practice.questions").ParentCode);
         Assert.Equal("system.identity",tree.Menus.Single(x=>x.MenuCode=="system.identity.users").ParentCode);
+        Assert.Equal(new[] { "应用管理", "系统运维" }, tree.Menus
+            .Where(m => m.ParentCode == null && m.MenuCode.StartsWith("system.")).Select(m => m.Title));
+        Assert.Equal(new[] { "运行配置", "运行监控" }, tree.Menus.Where(m => m.ParentCode == "system.management").Select(m => m.Title));
+        Assert.Equal(new[] { "system.monitor.audit", "system.monitor.status", "system.monitor.jobs" },
+            tree.Menus.Where(m => m.ParentCode == "system.monitor").Select(m => m.MenuCode));
+        Assert.Equal(new[] { "system.settings", "system.storage", "system.about" },
+            tree.Menus.Where(m => m.ParentCode == "system.runtime").Select(m => m.MenuCode));
+        Assert.Equal(new[] { "system.identity", "system.menus", "system.organization", "system.files", "system.coderules" },
+            tree.Menus.Where(m => m.ParentCode == "system.business").Select(m => m.MenuCode));
         Assert.Contains(tree.Menus,x=>x.MenuCode=="system.menus" && x.Type=="module" && x.RouteKey=="system-menus");
         Assert.Equal("study-projects",tree.Menus.Single(x=>x.MenuCode=="knowledge.search").RouteKey);
         var comparison=await Compare(admin,Manifest(tree));
@@ -104,11 +114,72 @@ public sealed class WebMenuEndpointTests
         using var anonymous=factory.CreateClient();
         var visible=await Data<JsonElement>(await anonymous.GetAsync("/api/v1/web/navigation/menus"));
         Assert.Contains("home",visible.ToString());Assert.DoesNotContain("knowledge",visible.ToString());
+        Assert.DoesNotContain("system.business", visible.ToString());
+        Assert.DoesNotContain("system.monitor", visible.ToString());
+        Assert.DoesNotContain("system.storage", visible.ToString());
         using var documentClient = factory.CreateIdentityClient();
         var doc=await documentClient.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         Assert.True(doc.GetProperty("paths").TryGetProperty(Root+"/sync",out _));
         Assert.True(doc.GetProperty("paths").GetProperty(Root + "/menus/reorder").TryGetProperty("post", out _));
         Assert.True(doc.GetProperty("paths").TryGetProperty("/api/v1/identity/users/{id}/menus",out _));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Existing_management_menus_are_grouped_once_without_resetting_customizations(bool alreadyGrouped)
+    {
+        using var factory = new DevkitApiFactory(builtInAdmin: true, prepareDatabase: db =>
+        {
+            db.Set<WebMenuState>().Single().Version = 12;
+            db.Add(WebMenuService.FromDeclaration(new("home", "module", null, "首页", "home", null, 0, [], false)));
+            db.Add(WebMenuService.FromDeclaration(new("system.management", "directory", null, "系统管理", null, null, 90, [])));
+            db.Add(WebMenuService.FromDeclaration(new("system.monitor", "directory", null, "系统监控", null, "system", 100, [])));
+            if (alreadyGrouped)
+            {
+                db.Add(WebMenuService.FromDeclaration(new("system.runtime", "directory", "system.management", "运行配置", null, "monitor", 10, [])));
+                db.Add(WebMenuService.FromDeclaration(new("system.business", "directory", "system.management", "业务配置", null, "menu", 20, [])));
+            }
+            db.Add(WebMenuService.FromDeclaration(new("system.menus", "module", alreadyGrouped ? "system.business" : "system.management", "菜单管理",
+                "system-menus", "menu", 92, ["system.menus.manage"])));
+            var storage = WebMenuService.FromDeclaration(new("system.storage", "module", alreadyGrouped ? "system.runtime" : "system.management",
+                "存储与迁移", "system-storage", null, 95, ["system.storage.manage"]));
+            storage.Title = "存储位置";
+            storage.Order = 7;
+            storage.Enabled = false;
+            storage.Revision++;
+            db.Add(storage);
+            var rules = WebMenuService.FromDeclaration(new("system.coderules", "module", "system.management",
+                "编码规则", "system-code-rules", null, 96, ["code.rules.view"]));
+            rules.ParentCode = null;
+            db.Add(rules);
+            db.SaveChanges();
+        });
+        using var admin = factory.CreateIdentityClient();
+        await Login(admin);
+        var tree = await Tree(admin);
+        Assert.Equal(13, tree.Version);
+        var application = tree.Menus.Single(m => m.MenuCode == "system.business");
+        Assert.Null(application.ParentCode);
+        Assert.Equal("应用管理", application.Title);
+        Assert.Equal(80, application.Order);
+        Assert.Equal("系统运维", tree.Menus.Single(m => m.MenuCode == "system.management").Title);
+        var monitor = tree.Menus.Single(m => m.MenuCode == "system.monitor");
+        Assert.Equal("运行监控", monitor.Title);
+        Assert.Equal("system.management", monitor.ParentCode);
+        Assert.Equal(monitor.ParentCode, monitor.LastDeclaration!.ParentCode);
+        Assert.Equal("system.business", tree.Menus.Single(m => m.MenuCode == "system.menus").ParentCode);
+        Assert.Null(tree.Menus.Single(m => m.MenuCode == "system.coderules").ParentCode);
+        var storage = tree.Menus.Single(m => m.MenuCode == "system.storage");
+        Assert.Equal("system.runtime", storage.ParentCode);
+        Assert.Equal("system.runtime", storage.LastDeclaration!.ParentCode);
+        Assert.Equal("存储位置", storage.Title);
+        Assert.Equal(7, storage.Order);
+        Assert.False(storage.Enabled);
+        Assert.Equal(alreadyGrouped ? 2 : 3, storage.Revision);
+        using var scope = factory.IdentityServices.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<WebMenuService>().InitializeAsync(default);
+        Assert.Equal(tree.Version, (await Tree(admin)).Version);
     }
 
     [Fact]
@@ -240,7 +311,13 @@ public sealed class WebMenuEndpointTests
     {
         using var factory=new DevkitApiFactory(builtInAdmin:true);using var admin=factory.CreateClient();await Login(admin);
         var tree=await Tree(admin);
-        await Problem(await admin.PutAsJsonAsync(Root+"/menus/system.management",new MenuEditRequest(tree.Version,"系统管理",null,null,90,false)),HttpStatusCode.BadRequest,"invalid_menu");
+        await Problem(await admin.PutAsJsonAsync(Root+"/menus/system.business",new MenuEditRequest(tree.Version,"应用管理",null,"menu",80,false)),HttpStatusCode.BadRequest,"invalid_menu");
+        tree = await Data<MenuTreeView>(await admin.PutAsJsonAsync(Root + "/menus/system.management",
+            new MenuEditRequest(tree.Version, "系统运维", null, "settings", 90, false)));
+        var nav = await Data<JsonElement>(await admin.GetAsync("/api/v1/web/navigation/menus"));
+        Assert.DoesNotContain("system.monitor", nav.ToString());
+        Assert.DoesNotContain("system.runtime", nav.ToString());
+        Assert.Contains("system.menus", nav.ToString());
         await Problem(await admin.PutAsJsonAsync(Root+"/menus/knowledge",new MenuEditRequest(tree.Version,"知识库","knowledge.practice",null,20,true)),HttpStatusCode.BadRequest,"invalid_menu");
         await Problem(await admin.DeleteAsync(Root+$"/menus/knowledge?version={tree.Version}"),HttpStatusCode.BadRequest,"invalid_menu");
         await Problem(await admin.DeleteAsync(Root+$"/menus/system.menus?version={tree.Version}"),HttpStatusCode.BadRequest,"invalid_menu");
@@ -250,6 +327,37 @@ public sealed class WebMenuEndpointTests
         tree=await Data<MenuTreeView>(await admin.PostAsJsonAsync(Root+"/menus",new DirectoryCreateRequest(tree.Version,"empty.dir","空目录",null,null,90)));
         tree=await Data<MenuTreeView>(await admin.DeleteAsync(Root+$"/menus/empty.dir?version={tree.Version}"));
         Assert.DoesNotContain(tree.Menus,x=>x.MenuCode=="empty.dir");
+    }
+
+    [Fact]
+    public async Task Business_role_can_manage_menus_without_access_to_storage_configuration()
+    {
+        using var factory = new DevkitApiFactory(builtInAdmin: true);
+        using var admin = factory.CreateClient();
+        await Login(admin);
+        var role = await Data<Guid>(await admin.PostAsJsonAsync("/api/v1/identity/roles",
+            new RoleRequest("应用管理员", ["system.menus.manage", "system.organization.manage"])));
+        var path = $"/api/v1/identity/roles/{role}/menus";
+        await Problem(await admin.PutAsJsonAsync(path, new MenuGrantRequest(["system.business"])),
+            HttpStatusCode.BadRequest, "invalid_menu");
+        await Data<SuccessView>(await admin.PutAsJsonAsync(path, new MenuGrantRequest(["system.menus", "system.organization"])));
+        await Data<Guid>(await admin.PostAsJsonAsync("/api/v1/identity/users",
+            new AccountRequest("manager", "manager@example.test", "StrongPassword123", [role])));
+
+        using var manager = factory.CreateClient();
+        await Login(manager, "manager", "StrongPassword123");
+        var nav = await Data<JsonElement>(await manager.GetAsync("/api/v1/web/navigation/menus"));
+        var items = nav.EnumerateArray().ToDictionary(m => m.GetProperty("menuCode").GetString()!);
+        Assert.Null(items["system.business"].GetProperty("parentId").GetString());
+        Assert.Equal("system.business", items["system.menus"].GetProperty("parentId").GetString());
+        Assert.Equal("system.business", items["system.organization"].GetProperty("parentId").GetString());
+        Assert.DoesNotContain("system.storage", items.Keys);
+        Assert.DoesNotContain("system.identity", items.Keys);
+        var tree = await Tree(manager);
+        await Compare(manager, Manifest(tree));
+        await Problem(await manager.GetAsync("/api/v1/storage/locations"), HttpStatusCode.Forbidden, "forbidden");
+        await Problem(await manager.PutAsJsonAsync("/api/v1/identity/system-settings", new { timeZone = "UTC" }),
+            HttpStatusCode.Forbidden, "forbidden");
     }
 
     [Fact]

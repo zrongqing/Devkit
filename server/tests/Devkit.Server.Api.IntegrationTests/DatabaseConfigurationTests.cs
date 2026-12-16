@@ -14,6 +14,22 @@ namespace Devkit.Server.Api.IntegrationTests;
 
 public sealed class DatabaseConfigurationTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("CharSet=latin1")]
+    [InlineData("Character Set=utf8mb4")]
+    public void All_MySql_connections_use_utf8mb4_and_preserve_other_settings(string charset)
+    {
+        using var configuration = new ConfigurationManager();
+        configuration["ConnectionStrings:Devkit"] =
+            $"Server=sql.test;Database=Devkit;Port=3307;Password=\"a;b\";SslMode=Required;{charset}";
+        var actual = new MySqlConnectionStringBuilder(DatabaseConfiguration.GetConnectionString(configuration));
+        Assert.Equal("utf8mb4", actual.CharacterSet);
+        Assert.Equal("a;b", actual.Password);
+        Assert.Equal(3307u, actual.Port);
+        Assert.Equal(MySqlSslMode.Required, actual.SslMode);
+    }
+
     [Fact]
     public void Shared_defaults_and_all_design_time_factories_select_the_same_database()
     {
@@ -120,6 +136,7 @@ public sealed class DatabaseConfigurationTests
             _ => scope.ServiceProvider.GetRequiredService<FileStorageDbContext>()
         };
         Assert.Equal("Devkit", db.Database.GetDbConnection().Database);
+        Assert.Equal("utf8mb4", new MySqlConnectionStringBuilder(db.Database.GetConnectionString()).CharacterSet);
         await host.StopAsync();
     }
 

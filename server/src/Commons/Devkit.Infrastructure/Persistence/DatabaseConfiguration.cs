@@ -40,7 +40,9 @@ public static class DatabaseConfiguration
         }
         if (!connection.ContainsKey("server") || string.IsNullOrWhiteSpace(connection.Server) || string.IsNullOrWhiteSpace(connection.Database))
             throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} must specify Server and Database.");
-        return selected;
+        // MySql.Data can select latin1 for parameters even when the database uses utf8mb4.
+        connection.CharacterSet = "utf8mb4";
+        return connection.ConnectionString;
     }
 
     public static string GetDesignTimeConnectionString(string[] args)

@@ -144,10 +144,13 @@ public sealed class ModulePermissionEndpointTests
         using var admin = factory.CreateClient(); await Login(admin);
         var catalog = await Data<ModulePermission[]>(await admin.GetAsync("/api/v1/identity/permissions"));
         Assert.Contains(catalog, x => x.Key == "study.search" && x.RouteKey == "study-projects");
+        Assert.Contains(catalog, x => x.Key == "system.storage.manage" && x.Group == "系统运维 / 运行配置");
+        Assert.Contains(catalog, x => x.Key == "system.organization.manage" && x.Group == "应用管理");
         var menus = await Data<JsonElement>(await admin.GetAsync("/api/v1/web/navigation/menus"));
         var entries = menus.EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
-        Assert.Equal("系统监控", entries["system.monitor"].GetProperty("title").GetString());
-        Assert.Equal("system.management", entries["system.files"].GetProperty("parentId").GetString());
+        Assert.Equal("运行监控", entries["system.monitor"].GetProperty("title").GetString());
+        Assert.Equal("system.business", entries["system.files"].GetProperty("parentId").GetString());
+        Assert.Equal("system.runtime", entries["system.storage"].GetProperty("parentId").GetString());
         Assert.Equal("knowledge", entries["knowledge.projects"].GetProperty("parentId").GetString());
         Assert.Equal("题库管理", entries["knowledge.practice.questions"].GetProperty("title").GetString());
         Assert.Contains("system-users", menus.ToString()); Assert.Contains("study-progress", menus.ToString());

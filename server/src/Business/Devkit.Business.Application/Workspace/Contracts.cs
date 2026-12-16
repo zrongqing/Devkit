@@ -26,15 +26,15 @@ public sealed record Actor(Guid Id, bool Administrator, IReadOnlyList<string> Pe
 public static class PermissionCatalog
 {
     public static readonly ModulePermission[] Modules = [
-        new("system.monitor.view", "运行状态", "系统监控", "system-status"),
+        new("system.monitor.view", "运行状态", "系统运维 / 运行监控", "system-status"),
         new("study.projects.manage", "项目管理", "知识库", "study-project-management"),
         new("study.knowledge.manage", "知识库管理", "知识库", "study-knowledge"),
         new("study.search", "知识检索", "知识库", "study-projects"),
         new("study.practice", "刷题与模拟考、错题与学习记录", "知识库 / 刷题", "study-practice"),
         new("study.questions.manage", "题库管理", "知识库 / 刷题", "study-questions"),
-        new("study.jobs.view", "处理任务", "系统监控", "study-jobs"),
-        new("system.files.manage", "文件管理", "系统管理", "system-files"),
-        new("system.storage.manage", "存储与迁移", "系统管理", "system-storage"),
+        new("study.jobs.view", "处理任务", "系统运维 / 运行监控", "study-jobs"),
+        new("system.files.manage", "文件管理", "应用管理", "system-files"),
+        new("system.storage.manage", "存储与迁移", "系统运维 / 运行配置", "system-storage"),
     ];
     public static readonly string[] All = ["exam-study.access", .. Modules.Select(x => x.Key)];
     public static string[] Expand(IEnumerable<string> permissions)
